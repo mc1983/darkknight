@@ -1,0 +1,37 @@
+data:
+  data_dir: D:/AI/DarkKnight/data
+  cache_dir: D:/AI/DarkKnight/cache
+
+features:
+  rolling_volume_days: 5
+  momentum_bars: 6         # 30 minutes
+  alpha_nodes: []          # populated after EDA
+
+labels:
+  target_price_type: vwap  # vwap | open | close
+  win_threshold: 0.03
+  t1_time: "09:30"
+
+model:
+  train_end_date: "2026-03-18"
+  val_end_date: "2026-03-21"
+  test_start_date: "2026-03-24"
+  feature_store: D:/AI/DarkKnight/features/features.parquet
+  label_store: D:/AI/DarkKnight/labels/labels.parquet
+  model_dir: D:/AI/DarkKnight/models
+  lgb_params:
+    n_estimators: 500
+    learning_rate: 0.05
+    num_leaves: 31
+    min_child_samples: 50
+    early_stopping_rounds: 50
+
+backtest:
+  signal_time: "10:00"
+  max_positions: 5
+  composite_alpha: 0.5
+  min_mkt_volume: 100000
+
+signal_engine:
+  port: 8000
+  output_dir: D:/AI/DarkKnight/signals

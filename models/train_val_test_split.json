@@ -1,0 +1,11 @@
+{
+  "train_end_date": "2026-03-18",
+  "val_end_date": "2026-03-21",
+  "test_start_date": "2026-03-24",
+  "train_rows": 2725228,
+  "val_rows": 456171,
+  "test_rows": 913945,
+  "feature_count": 37,
+  "val_auc_upside": 0.7433368265273971,
+  "val_auc_downside": 0.7511313751410205
+}
