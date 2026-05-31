@@ -1,0 +1,25 @@
+{
+  "folds": [
+    {
+      "train_start": "2026-03-02",
+      "train_end": "2026-03-16",
+      "test_start": "2026-03-17",
+      "test_end": "2026-03-19",
+      "train_rows": 2269463,
+      "test_rows": 683808,
+      "auc_y_win_3pct": 0.7571035191694928,
+      "auc_y_loss": 0.6517511715840916
+    },
+    {
+      "train_start": "2026-03-06",
+      "train_end": "2026-03-19",
+      "test_start": "2026-03-20",
+      "test_end": "2026-03-24",
+      "train_rows": 2279481,
+      "test_rows": 684307,
+      "auc_y_win_3pct": 0.562423399531922,
+      "auc_y_loss": 0.4563439514380724
+    }
+  ],
+  "n_folds": 2
+}

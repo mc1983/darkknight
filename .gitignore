@@ -1,10 +1,10 @@
 # Raw data (large, read-only)
-data/
+/data/
 
 # Generated outputs (reproducible from pipeline)
-cache/
-features/
-labels/
+/cache/
+/features/
+/labels/
 
 # Python
 __pycache__/
