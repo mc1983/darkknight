@@ -121,7 +121,18 @@ def load_all_days(
 
         if not force_rebuild and _cache_is_valid(cache_path, source_dirs):
             print(f"[loader] Loading {name} from cache: {cache_path}")
-            result[name] = pd.read_parquet(cache_path)
+            df = pd.read_parquet(cache_path)
+            # Parquet/pyarrow may reload trade_date as a timezone-aware or
+            # microsecond-precision datetime that pandas stores as a 2-D block
+            # (shape (1, n_rows)).  pd.concat of such a block with a freshly-loaded
+            # CSV DataFrame (1-D block) triggers a numpy shape-mismatch error.
+            # Force naive datetime64[ns] so both sides always have 1-D storage.
+            if "trade_date" in df.columns:
+                td = df["trade_date"]
+                if hasattr(td.dtype, "tz") and td.dtype.tz is not None:
+                    td = td.dt.tz_localize(None)
+                df["trade_date"] = td.astype("datetime64[ns]")
+            result[name] = df
             continue
 
         print(f"[loader] Building {name} from {len(date_dirs)} source files...")

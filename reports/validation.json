@@ -70,12 +70,12 @@
   "regime_split": {
     "up_days": {
       "n": 8,
-      "avg_return": 0.012617028856839838,
-      "hit_rate": 0.625
+      "avg_return": 0.006282965924405643,
+      "hit_rate": 0.75
     },
     "down_days": {
       "n": 10,
-      "avg_return": -0.003064626393217042,
+      "avg_return": -0.0025386027273219154,
       "hit_rate": 0.5
     }
   },
@@ -83,10 +83,10 @@
     "slippage_bps": 5.0,
     "commission_bps": 3.0,
     "round_trip_cost_bps": 16.0,
-    "gross_avg_return": 0.003904998162363793,
-    "net_avg_return": 0.0023049981623637934,
-    "gross_total_pnl": 0.07028996692254827,
-    "net_total_pnl": 0.04148996692254828,
+    "gross_avg_return": 0.0013820944512236669,
+    "net_avg_return": -0.0002179055487763333,
+    "gross_total_pnl": 0.024877700122026003,
+    "net_total_pnl": -0.003922299877974,
     "n_days": 18
   }
 }

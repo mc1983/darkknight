@@ -6,6 +6,6 @@
   "val_rows": 456171,
   "test_rows": 913945,
   "feature_count": 37,
-  "val_auc_upside": 0.7433368265273971,
-  "val_auc_downside": 0.7511313751410205
+  "val_auc_upside": 0.7451214337123583,
+  "val_auc_downside": 0.7520233974740604
 }

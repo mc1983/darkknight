@@ -53,6 +53,8 @@ def get_signals(
     try:
         signals = engine.tick(current_date=date, current_time=time)
     except Exception as e:
+        import traceback
+        traceback.print_exc()          # full traceback to server stdout
         raise HTTPException(status_code=500, detail=str(e))
 
     return [

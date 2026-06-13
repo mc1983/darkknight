@@ -21,6 +21,32 @@ from darkknight.constants import (
 )
 
 
+def _safe_td_concat(dfs: list, **kwargs) -> pd.DataFrame:
+    """pd.concat workaround for the pandas DatetimeLike 2-D block bug.
+
+    In some pandas versions DatetimeArray._ndarray has shape (1, n_rows).
+    _concat_same_type is called without the axis kwarg so it defaults to
+    axis=0, requiring matching sizes along dim-1 → ValueError when row
+    counts differ.  Round-tripping trade_date through int64 ns uses the
+    standard numpy path which handles 2-D blocks correctly.
+    """
+    fixed = []
+    for df in dfs:
+        if df.empty or "trade_date" not in df.columns:
+            fixed.append(df)
+            continue
+        df = df.copy()
+        td = df["trade_date"]
+        if hasattr(td.dtype, "tz") and td.dtype.tz is not None:
+            td = td.dt.tz_convert(None)
+        df["trade_date"] = td.astype("datetime64[ns]").view("int64")
+        fixed.append(df)
+    result = pd.concat(fixed, **kwargs)
+    if "trade_date" in result.columns:
+        result["trade_date"] = pd.to_datetime(result["trade_date"], unit="ns")
+    return result
+
+
 def _limit_pct(sym: str) -> float:
     return LIMIT_RULES.get(sym.split(".")[0][:3], DEFAULT_LIMIT)
 
@@ -145,7 +171,7 @@ def build_feature_matrix(
     if not all_frames:
         return pd.DataFrame()
 
-    out = pd.concat(all_frames, ignore_index=True)
+    out = _safe_td_concat(all_frames, ignore_index=True)
     out["trade_date"] = pd.to_datetime(out["trade_date"])
     return out
 
@@ -175,8 +201,14 @@ def _add_volume_features(mkt: pd.DataFrame, mkt_hist: pd.DataFrame, rolling_days
     mkt["volume_accel"] = mkt["MktVolume"] / mkt["_roll5_vol"].replace(0, np.nan)
 
     if mkt_hist.empty:
-        mkt["abnormal_volume"] = np.nan
-        mkt["vol_vs_mkt_cap"] = np.nan
+        # Baselines may have been pre-injected by the signal engine to avoid
+        # looping over historical dates at serve time.
+        if "_avg_hist_cum_vol" not in mkt.columns or "_avg_daily_vol" not in mkt.columns:
+            mkt["abnormal_volume"] = np.nan
+            mkt["vol_vs_mkt_cap"] = np.nan
+        else:
+            mkt["abnormal_volume"] = mkt["cum_volume"] / mkt["_avg_hist_cum_vol"].replace(0, np.nan)
+            mkt["vol_vs_mkt_cap"] = mkt["cum_volume"] / mkt["_avg_daily_vol"].replace(0, np.nan)
         return mkt
 
     # Rolling N prior days
@@ -405,26 +437,52 @@ def _add_index_features(mkt: pd.DataFrame, idx: pd.DataFrame, momentum_bars: int
         else:
             mkt["_ssec_pct"] = np.nan
 
-        def _beta_series(g):
-            s = g["_stock_pct"].values
-            i = g["_ssec_pct"].values
-            n = len(s)
-            result = np.full(n, np.nan)
-            for j in range(2, n):
-                w = min(10, j + 1)
-                sv = s[max(0, j - w + 1):j + 1]
-                iv = i[max(0, j - w + 1):j + 1]
-                mask = ~(np.isnan(sv) | np.isnan(iv))
-                if mask.sum() < 3:
-                    continue
-                sv, iv = sv[mask], iv[mask]
-                var_i = np.var(iv)
-                if var_i < 1e-10:
-                    continue
-                result[j] = np.cov(sv, iv)[0, 1] / var_i
-            return pd.Series(result, index=g.index)
+        # Vectorized beta: 48-step loop over numpy (time × sym) matrices —
+        # avoids 4555 per-group Python calls.
+        times_sorted = sorted(mkt["time"].unique())
+        syms_sorted = sorted(mkt["sym"].unique())
+        sym_idx = {s: i for i, s in enumerate(syms_sorted)}
+        time_idx_map = {t: i for i, t in enumerate(times_sorted)}
+        T, S = len(times_sorted), len(syms_sorted)
 
-        mkt["intraday_beta"] = mkt.groupby("sym", group_keys=False).apply(_beta_series)
+        stock_wide = mkt.pivot_table(
+            index="time", columns="sym", values="_stock_pct", aggfunc="last"
+        ).reindex(index=times_sorted, columns=syms_sorted).values  # (T, S)
+        ssec_arr = (
+            mkt.drop_duplicates("time")
+            .set_index("time")["_ssec_pct"]
+            .reindex(times_sorted)
+            .values
+        )  # (T,)
+
+        beta_mat = np.full((T, S), np.nan)
+        W = 10
+        for t in range(2, T):
+            w = min(W, t + 1)
+            ssec_win = ssec_arr[t - w + 1: t + 1]
+            valid_s = ~np.isnan(ssec_win)
+            if valid_s.sum() < 3:
+                continue
+            ssec_clean = ssec_win[valid_s]
+            ssec_var = np.var(ssec_clean)
+            if ssec_var < 1e-10:
+                continue
+            stock_win = stock_wide[t - w + 1: t + 1, :]  # (w, S)
+            stock_win = stock_win[valid_s, :]
+            ssec_mean = np.mean(ssec_clean)
+            with np.errstate(invalid="ignore"):
+                stock_mean = np.nanmean(stock_win, axis=0)
+                cov_vec = np.nanmean(
+                    stock_win * ssec_clean[:, np.newaxis], axis=0
+                ) - stock_mean * ssec_mean
+            beta_mat[t, :] = cov_vec / ssec_var
+
+        # Build long-format Series and assign back
+        t_arr = np.repeat(times_sorted, S)
+        s_arr = np.tile(syms_sorted, T)
+        b_arr = beta_mat.ravel()
+        beta_long = pd.DataFrame({"time": t_arr, "sym": s_arr, "intraday_beta": b_arr})
+        mkt = mkt.merge(beta_long, on=["time", "sym"], how="left")
     else:
         mkt["intraday_beta"] = np.nan
 
