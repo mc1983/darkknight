@@ -5,9 +5,9 @@ Stage 1: Upside Classifier → y_win_3pct (binary, optimized for AUC)
 Stage 2: Downside Classifier → y_loss (binary, optimized for AUC)
 
 Time-series split (no shuffle):
-  Train : first 12 trading days (up to train_end_date)
-  Val   : next 3 trading days (up to val_end_date)
-  Test  : final 4 trading days (from test_start_date)
+  Train : up to train_end_date (~70%)
+  Val   : train_end_date < date <= val_end_date (~15%)
+  Test  : from test_start_date (~15%)
 """
 from __future__ import annotations
 

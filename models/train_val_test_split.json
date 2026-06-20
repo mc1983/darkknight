@@ -1,11 +1,11 @@
 {
-  "train_end_date": "2026-03-18",
-  "val_end_date": "2026-03-21",
-  "test_start_date": "2026-03-24",
-  "train_rows": 2725228,
-  "val_rows": 456171,
-  "test_rows": 913945,
-  "feature_count": 37,
-  "val_auc_upside": 0.7451214337123583,
-  "val_auc_downside": 0.7520233974740604
+  "train_end_date": "2026-05-14",
+  "val_end_date": "2026-05-29",
+  "test_start_date": "2026-06-01",
+  "train_rows": 11303272,
+  "val_rows": 2478635,
+  "test_rows": 2956784,
+  "feature_count": 40,
+  "val_auc_upside": 0.72335294202137,
+  "val_auc_downside": 0.5502509957296234
 }

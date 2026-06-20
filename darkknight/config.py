@@ -55,6 +55,7 @@ class BacktestConfig:
     max_positions: int = 5
     composite_alpha: float = 0.5
     min_mkt_volume: int = 100_000
+    large_flow_min_notional: float = 5_000_000
 
 
 @dataclass

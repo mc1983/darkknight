@@ -139,6 +139,11 @@ class BacktestEngine:
             if "fm_participation" in day_df.columns:
                 day_df = day_df[day_df["fm_participation"].fillna(0) >= 0.001]
 
+            # Large flow filter: require meaningful fund net buying
+            if "fm_max_node_net_notional" in day_df.columns:
+                min_notional = self.config.backtest.large_flow_min_notional
+                day_df = day_df[day_df["fm_max_node_net_notional"].fillna(0) >= min_notional]
+
             if day_df.empty:
                 continue
 

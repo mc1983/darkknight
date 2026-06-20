@@ -13,24 +13,25 @@ labels:
   t1_time: "09:30"
 
 model:
-  train_end_date: "2026-03-18"
-  val_end_date: "2026-03-21"
-  test_start_date: "2026-03-24"
+  train_end_date: "2026-05-14"
+  val_end_date: "2026-05-29"
+  test_start_date: "2026-06-01"
   feature_store: D:/AI/DarkKnight/features/features.parquet
   label_store: D:/AI/DarkKnight/labels/labels.parquet
   model_dir: D:/AI/DarkKnight/models
   lgb_params:
-    n_estimators: 500
-    learning_rate: 0.05
-    num_leaves: 31
+    n_estimators: 1000
+    learning_rate: 0.03
+    num_leaves: 63
     min_child_samples: 50
-    early_stopping_rounds: 50
+    early_stopping_rounds: 100
 
 backtest:
   signal_time: "10:00"
-  max_positions: 5
-  composite_alpha: 0.5
+  max_positions: 3
+  composite_alpha: 0.0
   min_mkt_volume: 100000
+  large_flow_min_notional: 1000000
 
 signal_engine:
   port: 8000

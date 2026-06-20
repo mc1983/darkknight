@@ -277,6 +277,11 @@ class RealTimeSignalEngine:
         if "fm_participation" in day_feats.columns:
             day_feats = day_feats[day_feats["fm_participation"].fillna(0) >= 0.001]
 
+        # Large flow filter: require at least one node to be net buying >= threshold
+        if "fm_max_node_net_notional" in day_feats.columns:
+            min_notional = self.config.backtest.large_flow_min_notional
+            day_feats = day_feats[day_feats["fm_max_node_net_notional"].fillna(0) >= min_notional]
+
         if day_feats.empty:
             return []
 

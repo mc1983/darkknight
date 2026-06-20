@@ -183,6 +183,7 @@ _FLOW_COLS = [
     "fm_vwap_vs_mkt", "fm_manager_count", "fm_concentration",
     "fm_alpha_node_net_buy", "fm_morning_flow", "fm_participation",
     "fm_buy_acceleration", "fm_reversal_signal",
+    "fm_max_node_net_notional", "fm_max_node_rank_pct", "fm_avg_node_rank_pct",
 ]
 
 _IDX_COLS = [
@@ -307,13 +308,25 @@ def _add_flow_features(mkt: pd.DataFrame, trd: pd.DataFrame, alpha_nodes: set) -
     node_first = node_first.sort_values(["sym", "time"])
     node_first["fm_manager_count"] = node_first.groupby("sym")["_new_nodes"].cumsum()
 
-    # Herfindahl per (sym, time): needs cumulative per-node volumes
+    # Herfindahl + net notional + rank: needs cumulative per-node volumes and values
     node_cum = (
-        trd.groupby(["sym", "time", "Node"])["ExecQuantity"].sum()
+        trd.groupby(["sym", "time", "Node"])
+        .agg(
+            ExecQuantity=("ExecQuantity", "sum"),
+            _buy_val=("_buy_val", "sum"),
+            _sell_val=("_sell_val", "sum"),
+        )
         .reset_index()
         .sort_values(["sym", "Node", "time"])
     )
     node_cum["_cum_node_vol"] = node_cum.groupby(["sym", "Node"])["ExecQuantity"].cumsum()
+
+    # Cumulative net notional per (sym, Node, time)
+    node_cum["_bar_net_notional"] = node_cum["_buy_val"] - node_cum["_sell_val"]
+    node_cum["_cum_net_notional"] = node_cum.groupby(["sym", "Node"])["_bar_net_notional"].cumsum()
+
+    # Percentile rank within (Node, time): tells if this stock is top-buy for this node
+    node_cum["_rank_pct"] = node_cum.groupby(["Node", "time"])["_cum_net_notional"].rank(pct=True, ascending=True)
 
     # Total cum volume per (sym, time)
     total_cum = bar[["sym", "time", "_c_total"]].copy()
@@ -322,6 +335,20 @@ def _add_flow_features(mkt: pd.DataFrame, trd: pd.DataFrame, alpha_nodes: set) -
     node_cum["_share_sq"] = node_cum["_share"] ** 2
     herfindahl = node_cum.groupby(["sym", "time"])["_share_sq"].sum().reset_index()
     herfindahl.columns = ["sym", "time", "fm_concentration"]
+
+    # fm_max_node_net_notional: max cum net notional across nodes — used as large-flow filter
+    max_notional = (
+        node_cum.groupby(["sym", "time"])["_cum_net_notional"].max()
+        .reset_index()
+        .rename(columns={"_cum_net_notional": "fm_max_node_net_notional"})
+    )
+
+    # fm_max/avg_node_rank_pct: aggregate node-rank percentile per (sym, time)
+    rank_aggs = (
+        node_cum.groupby(["sym", "time"])["_rank_pct"]
+        .agg(fm_max_node_rank_pct="max", fm_avg_node_rank_pct="mean")
+        .reset_index()
+    )
 
     # Merge everything into bar df
     bar = bar.merge(node_first[["sym", "time", "fm_manager_count"]], on=["sym", "time"], how="left")
@@ -333,6 +360,8 @@ def _add_flow_features(mkt: pd.DataFrame, trd: pd.DataFrame, alpha_nodes: set) -
 
     # Merge into market df
     mkt = mkt.merge(bar, on=["sym", "time"], how="left")
+    mkt = mkt.merge(max_notional, on=["sym", "time"], how="left")
+    mkt = mkt.merge(rank_aggs, on=["sym", "time"], how="left")
 
     # fm_participation
     mkt["fm_participation"] = (
