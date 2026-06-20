@@ -118,21 +118,38 @@ def cmd_backtest(config):
     labels = pd.read_parquet(config.model.label_store)
 
     engine = BacktestEngine(config)
-    print(f"[backtest] Running backtest from {config.model.test_start_date}...")
-    result = engine.run(
-        features,
-        labels,
-        start_date=config.model.test_start_date,
-    )
 
-    print(f"[backtest] Hit rate : {result.overall_hit_rate:.3f}")
-    print(f"[backtest] Win rate : {result.overall_win_rate:.3f}")
-    print(f"[backtest] Avg ret  : {result.overall_avg_return:.4f}")
-    print(f"[backtest] Sharpe   : {result.sharpe:.3f}")
-    print(f"[backtest] Max DD   : {result.max_drawdown:.4f}")
-
-    engine.save_report(result, "reports/backtest.json")
-    return result
+    signal_times = config.backtest.signal_times
+    if signal_times:
+        print(f"[backtest] Running multi-time backtest from {config.model.test_start_date}...")
+        print(f"[backtest] Signal times: {signal_times}")
+        multi = engine.run_multi_time(
+            features, labels,
+            signal_times=signal_times,
+            start_date=config.model.test_start_date,
+        )
+        print(f"\n{'time':>6}  {'hit':>5}  {'win':>5}  {'avg_ret':>8}  {'sharpe':>7}  {'maxdd':>8}  {'total_pnl':>10}")
+        print("-" * 65)
+        for s in multi["summary"]:
+            print(f"{s['signal_time']:>6}  {s['hit_rate']:>5.3f}  {s['win_rate']:>5.3f}  "
+                  f"{s['avg_return']:>8.4f}  {s['sharpe']:>7.3f}  {s['max_drawdown']:>8.4f}  "
+                  f"{s['total_pnl']:>10.4f}")
+        print("\n[backtest] PnL table (net, per day):")
+        print(multi["pnl_table"].to_string(float_format="{:.4f}".format))
+        engine.save_multi_time_report(multi, "reports/backtest_multi_time.json")
+        # Also save single-time result for the primary signal_time
+        engine.save_report(multi["per_time"][config.backtest.signal_time], "reports/backtest.json")
+        return multi
+    else:
+        print(f"[backtest] Running backtest from {config.model.test_start_date}...")
+        result = engine.run(features, labels, start_date=config.model.test_start_date)
+        print(f"[backtest] Hit rate : {result.overall_hit_rate:.3f}")
+        print(f"[backtest] Win rate : {result.overall_win_rate:.3f}")
+        print(f"[backtest] Avg ret  : {result.overall_avg_return:.4f}")
+        print(f"[backtest] Sharpe   : {result.sharpe:.3f}")
+        print(f"[backtest] Max DD   : {result.max_drawdown:.4f}")
+        engine.save_report(result, "reports/backtest.json")
+        return result
 
 
 def cmd_validate(config):

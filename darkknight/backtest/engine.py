@@ -257,6 +257,76 @@ class BacktestEngine:
         )
         return result
 
+    def run_multi_time(
+        self,
+        features_df: pd.DataFrame,
+        labels_df: pd.DataFrame,
+        signal_times: list[str],
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
+        slippage_bps: float = 5.0,
+        commission_bps: float = 3.0,
+    ) -> dict:
+        """
+        Run backtest independently for each signal_time and collect PnL.
+
+        Returns a dict with:
+          - per_time: {time -> BacktestResult}
+          - pnl_table: DataFrame (trade_date × signal_time) of daily net PnL
+          - summary: list of per-time summary dicts sorted by signal_time
+        """
+        per_time = {}
+        for st in signal_times:
+            per_time[st] = self.run(
+                features_df, labels_df,
+                start_date=start_date, end_date=end_date,
+                signal_time=st,
+                slippage_bps=slippage_bps,
+                commission_bps=commission_bps,
+            )
+
+        # Build PnL table: rows = dates, columns = signal_times
+        rows = {}
+        for st, result in per_time.items():
+            for day in result.daily:
+                rows.setdefault(day.date, {})[st] = day.pnl_net
+
+        pnl_table = pd.DataFrame(rows).T.sort_index()
+        pnl_table.index.name = "trade_date"
+        pnl_table = pnl_table.reindex(columns=signal_times)
+
+        summary = []
+        for st, result in per_time.items():
+            summary.append({
+                "signal_time": st,
+                "hit_rate": result.overall_hit_rate,
+                "win_rate": result.overall_win_rate,
+                "avg_return": result.overall_avg_return,
+                "sharpe": result.sharpe,
+                "max_drawdown": result.max_drawdown,
+                "total_pnl": result.total_pnl,
+                "n_days": len(result.daily),
+            })
+
+        return {"per_time": per_time, "pnl_table": pnl_table, "summary": summary}
+
+    def save_multi_time_report(self, multi_result: dict, output_path: str = "reports/backtest_multi_time.json"):
+        """Save multi-time backtest results to JSON."""
+        Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+
+        pnl_table = multi_result["pnl_table"]
+        data = {
+            "summary": multi_result["summary"],
+            "pnl_table": {
+                "dates": pnl_table.index.tolist(),
+                "signal_times": pnl_table.columns.tolist(),
+                "values": pnl_table.round(6).values.tolist(),
+            },
+        }
+        with open(output_path, "w") as f:
+            json.dump(data, f, indent=2)
+        print(f"[backtest] Multi-time report saved to {output_path}")
+
     def save_report(self, result: BacktestResult, output_path: str = "reports/backtest.json"):
         """Save backtest results to JSON."""
         Path(output_path).parent.mkdir(parents=True, exist_ok=True)

@@ -52,6 +52,7 @@ class ModelConfig:
 @dataclass
 class BacktestConfig:
     signal_time: str = "10:00"
+    signal_times: List[str] = field(default_factory=list)
     max_positions: int = 5
     composite_alpha: float = 0.5
     min_mkt_volume: int = 100_000
@@ -113,7 +114,15 @@ def load_config(path: str = "config/config.yaml") -> Config:
         )
 
     if "backtest" in raw:
-        cfg.backtest = BacktestConfig(**raw["backtest"])
+        bt = raw["backtest"]
+        cfg.backtest = BacktestConfig(
+            signal_time=bt.get("signal_time", "10:00"),
+            signal_times=bt.get("signal_times", []),
+            max_positions=bt.get("max_positions", 5),
+            composite_alpha=bt.get("composite_alpha", 0.5),
+            min_mkt_volume=bt.get("min_mkt_volume", 100_000),
+            large_flow_min_notional=bt.get("large_flow_min_notional", 5_000_000),
+        )
 
     if "signal_engine" in raw:
         cfg.signal_engine = SignalEngineConfig(**raw["signal_engine"])

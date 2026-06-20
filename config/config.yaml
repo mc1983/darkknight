@@ -27,7 +27,8 @@ model:
     early_stopping_rounds: 100
 
 backtest:
-  signal_time: "10:00"
+  signal_time: "09:45"
+  signal_times: ["09:30", "09:35", "09:40", "09:45", "10:00"]
   max_positions: 3
   composite_alpha: 0.0
   min_mkt_volume: 100000
